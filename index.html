@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <meta name="description" content="Asaka Qurilish Do‘koni — qurilish materiallari katalogi va buyurtmalar.">
+  <title>Asaka Qurilish Do‘koni — StroyMarket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=11">
+  <script src="config.js?v=1"></script>
+  <script src="script.js?v=4" defer></script>
+</head>
+<body>
+  <div class="announcement"><div class="container announcement-inner"><span><i></i> Asaka bo‘ylab yetkazib berish</span><span>Dush — Shan · 08:00–19:00</span></div></div>
+  <div class="file-warning" id="file-warning" hidden>Sayt to‘g‘ri ishlashi uchun uni <b>file:///</b> orqali emas, lokal serverda oching. Papkadagi <b>start-server.bat</b> faylini ishga tushiring.</div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#" aria-label="Asaka Qurilish Do‘koni"><span class="brand-symbol">S<span>.</span></span><span><b>STROYMARKET</b><small>ASAKA QURILISH DO‘KONI</small></span></a>
+      <button class="mobile-menu" type="button" aria-expanded="false" aria-label="Menyuni ochish"><span></span><span></span></button>
+      <nav class="navigation" aria-label="Asosiy navigatsiya"><a href="#katalog">Katalog</a><a href="#xizmatlar">Xizmatlar</a><a href="#aloqa">Aloqa</a></nav>
+      <div class="header-actions">
+        <button class="icon-button cart-open" type="button" aria-label="Savatni ochish">♧ <span class="cart-count">0</span></button>
+        <button class="header-contact header-call" type="button" data-call aria-label="Qo‘ng‘iroq qilish">☎ <span>Qo‘ng‘iroq</span></button>
+        <button class="header-contact header-telegram" type="button" data-telegram aria-label="Telegram orqali yozish">✈ <span>Telegram</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-grain" aria-hidden="true"></div>
+      <div class="container hero-layout">
+        <div class="hero-content">
+          <div class="hero-promo" role="group" aria-label="Asaka Qurilish Do‘koni reklama banneri">
+            <div class="hero-promo-slides" aria-hidden="true">
+              <div class="hero-promo-slide hero-promo-slide-one">
+                <img src="assets/promo-materials-1.jpg?v=5" alt="">
+              </div>
+              <div class="hero-promo-slide hero-promo-slide-two">
+                <img src="assets/promo-materials-2.jpg?v=5" alt="">
+              </div>
+            </div>
+          </div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> QURILISH UCHUN ISHONCHLI HAMKOR</div>
+          <h1>Yaxshi qurilish<br>to‘g‘ri <em>tanlovdan</em><br>boshlanadi.</h1>
+          <p>G‘ishtdan tom yopmasigacha — loyihangiz uchun zarur materiallar, qulay narxlar va ishonchli xizmat.</p>
+          <div class="hero-buttons"><a class="button button-orange" href="#katalog">Katalogni ko‘rish <span>↓</span></a><button type="button" class="button button-light" data-call>☎ <span>Bizga qo‘ng‘iroq</span></button></div>
+          <div class="hero-trust"><div class="trust-icon">✓</div><span><b>Ochiq narxlar</b><small>Chakana va optom tanlov</small></span><div class="trust-separator"></div><span><b>Asaka, O‘zbekiston</b><small>Mahalliy qurilish bozori</small></span></div>
+        </div>
+        <div class="hero-image">
+          <img src="assets/hero-house-service.jpg" alt="Uy qurilishi va ta’mirlash xizmatlari reklamasi">
+        </div>
+      </div>
+      <div class="hero-bottom container"><span>LOYIHANGIZNI ISHONCH BILAN QURING</span><span class="hero-bottom-line"></span><span>01 — 06</span></div>
+    </section>
+
+    <section class="catalog section" id="katalog">
+      <div class="container">
+        <div class="section-top">
+          <div><div class="eyebrow"><span class="eyebrow-dot"></span> MAHSULOTLAR</div><h2>Qurilishga kerakli<br><em>hamma narsa.</em></h2></div>
+          <p class="section-intro">Katalogdan mahsulot tanlang, narx va ombordagi qoldiqni ko‘ring. Bir nechta mahsulotni savatga qo‘shib, bitta so‘rov yuboring.</p>
+        </div>
+        <div class="catalog-controls">
+          <div class="category-list" id="category-list" role="group" aria-label="Kategoriyalar"></div>
+          <label class="search-field"><span aria-hidden="true">⌕</span><input id="product-search" type="search" placeholder="Mahsulot qidirish..." autocomplete="off" aria-label="Mahsulot qidirish"><kbd>Ctrl K</kbd></label>
+        </div>
+        <div class="product-grid" id="product-grid" aria-live="polite"></div>
+        <div class="empty-state" id="empty-state" hidden><span>⌕</span><b>Mahsulot topilmadi</b><p>Qidiruv so‘zini yoki kategoriyani o‘zgartirib ko‘ring.</p></div>
+        <div class="catalog-footnote"><span>i</span> Narxlar namunaviy. Amaldagi narx va qoldiqni buyurtmadan oldin tasdiqlang.</div>
+      </div>
+    </section>
+
+    <section class="service-section section" id="xizmatlar">
+      <div class="container service-layout">
+        <div class="service-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> STROYMARKET AFZALLIGI</div><h2>Qurilishda<br><em>ishonch muhim.</em></h2><p>Material tanlash, narxlarni solishtirish va buyurtma qoldirish — endi ancha qulay.</p><button class="text-action cart-open" type="button">Savatni ko‘rish <span>↗</span></button></div>
+        <div class="service-cards">
+          <article><span class="service-icon">↗</span><small>01 / NARXLAR</small><h3>Chakana va optom</h3><p>Har bir mahsulot uchun ikki xil narxni solishtiring.</p></article>
+          <article><span class="service-icon green">▤</span><small>02 / OMBOR</small><h3>Qoldiqni ko‘ring</h3><p>Mavjud miqdorni bilib, xaridingizni rejalashtiring.</p></article>
+          <article><span class="service-icon green">✓</span><small>03 / BUYURTMA</small><h3>Bitta so‘rov</h3><p>Tanlagan mahsulotlaringizni birgalikda yuboring.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact-section" id="aloqa"><div class="container contact-inner"><div><div class="eyebrow eyebrow-light"><span class="eyebrow-dot"></span> SAVOLINGIZ BORMI?</div><h2>Loyihangizni<br><em>birga boshlaymiz.</em></h2><p>Materiallar va narxlar bo‘yicha biz bilan bog‘laning.</p></div><div class="contact-actions"><button class="button button-cream cart-open" type="button">Savatni ochish <span>↗</span></button><button class="contact-call" type="button" data-call>☎ Qo‘ng‘iroq qilish</button></div><span class="contact-watermark">ASAKA</span></div></section>
+  </main>
+  <footer class="footer"><div class="container footer-inner"><a class="brand footer-brand" href="#"><span class="brand-symbol">S<span>.</span></span><span><b>STROYMARKET</b><small>ASAKA QURILISH DO‘KONI</small></span></a><span>© <span id="current-year"></span> Asaka Qurilish Do‘koni</span><div class="footer-links"><a href="#">Yuqoriga ↑</a><a class="admin-entry" id="admin-entry" href="#admin">Boshqaruv</a></div></div></footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="dialog cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
+    <div class="dialog-header"><div><div class="eyebrow"><span class="eyebrow-dot"></span> BUYURTMANGIZ</div><h2 id="cart-title">Savat <span class="cart-title-count">(0)</span></h2></div><button class="close-dialog" type="button" data-close="cart-dialog" aria-label="Yopish">×</button></div>
+    <div class="cart-empty" id="cart-empty"><span>♧</span><b>Savatingiz hozircha bo‘sh</b><p>Katalogdan mahsulot qo‘shing.</p><button class="button button-dark" type="button" data-close="cart-dialog">Katalogga qaytish</button></div>
+    <div id="cart-content" hidden>
+      <div class="cart-lines" id="cart-lines"></div>
+      <div class="cart-total"><span>Jami summa</span><strong id="cart-total">0 so‘m</strong></div>
+      <form class="checkout-form" id="checkout-form">
+        <div class="form-grid"><label>Ismingiz<input name="name" required placeholder="Ism"></label><label>Telefon raqamingiz<input name="phone" type="tel" required placeholder="+998 90 123 45 67"></label></div>
+        <label>Izoh <textarea name="note" rows="2" placeholder="Yetkazib berish yoki boshqa izoh"></textarea></label>
+        <button class="button button-orange checkout-submit" type="submit">Buyurtma so‘rovini yuborish <span>↗</span></button>
+        <p class="form-notice" id="checkout-notice" role="status"></p>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
+    <div class="dialog-header"><div><div class="eyebrow"><span class="eyebrow-dot"></span> BOSHQARUV</div><h2 id="admin-title">Admin panel</h2></div><button class="close-dialog" type="button" data-close="admin-dialog" aria-label="Yopish">×</button></div>
+    <div id="admin-login">
+      <p class="admin-description">Davom etish uchun admin parolini kiriting.</p>
+      <form id="admin-login-form" class="admin-login-form"><label>Parol<input type="password" name="password" required autocomplete="current-password"></label><button class="button button-dark" type="submit">Kirish <span>↗</span></button><p class="form-notice" id="admin-login-error" role="alert"></p></form>
+      <p class="demo-hint">Lokal demo paroli: <code>asaka2026</code>. Supabase ulanganda admin paroli Edge Function sirida tekshiriladi.</p>
+    </div>
+    <div id="admin-workspace" hidden>
+      <div class="admin-toolbar"><div class="admin-tabs"><button type="button" class="admin-tab selected" data-admin-tab="products">Mahsulotlar</button><button type="button" class="admin-tab" data-admin-tab="orders">Buyurtmalar <span id="admin-order-count">0</span></button></div><button class="text-action" type="button" id="admin-logout">Chiqish</button></div>
+      <section id="admin-products-view">
+        <div class="admin-product-heading"><h3>Katalog</h3><button class="button button-orange" type="button" id="add-product">+ Mahsulot qo‘shish</button></div>
+        <form class="product-editor" id="product-editor" hidden>
+          <h3 id="product-editor-title">Yangi mahsulot</h3><input type="hidden" name="id">
+          <div class="editor-grid"><label>Mahsulot nomi<input name="name" required maxlength="90"></label><label>Kategoriya<select name="category" required></select></label><label>Birlik (dona, kg...)<input name="unit" required maxlength="16"></label><label>Ombor qoldig‘i<input name="stock" type="number" min="0" step="1" required></label><label>Chakana narx (so‘m)<input name="retail" type="number" min="0" step="1" required></label><label>Optom narx (so‘m)<input name="wholesale" type="number" min="0" step="1" required></label><label>Optom narxi boshlanadigan miqdor<input name="wholesaleThreshold" type="number" min="1" step="1" required></label></div>
+          <label>Qisqa tavsif<input name="description" maxlength="140"></label>
+          <div class="editor-image"><label>Rasm URL<input name="image" type="url" placeholder="https://..."></label><label>Yoki rasm yuklash<input name="imageFile" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
+          <div class="editor-actions"><button class="button button-orange" type="submit">Saqlash</button><button class="button button-light" type="button" id="cancel-edit">Bekor qilish</button></div>
+          <p class="form-notice" id="editor-notice" role="status"></p>
+        </form>
+        <div class="admin-products-list" id="admin-products-list"></div>
+      </section>
+      <section id="admin-orders-view" hidden><div class="admin-product-heading"><h3>Tushgan buyurtmalar</h3><span class="storage-label">Shu qurilmada saqlanadi</span></div><div class="admin-orders-list" id="admin-orders-list"></div></section>
+      <p class="security-note">Bulut ulanmagan bo‘lsa admin paroli va buyurtmalar shu brauzerda saqlanadi. Supabase rejimida maxfiy kalitlar serverda saqlanadi.</p>
+    </div>
+  </dialog>
+</body>
+</html>
