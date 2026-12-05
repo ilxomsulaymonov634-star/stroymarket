@@ -1,18 +1,32 @@
+/// <reference path="../_shared/measurement-units.d.ts" />
 import { databaseRequest } from "../_shared/database.ts";
-import { jsonResponse, optionsResponse } from "../_shared/http.ts";
+import { hasValidPublishableKey, jsonResponse, optionsResponse } from "../_shared/http.ts";
+import "../_shared/measurement-units.js";
+
+const {
+  calculateLineTotal,
+  formatUnitDisplay,
+  getMaxQuantity,
+  getUnitDefinition,
+  isValidProductUnitConfig,
+} = globalThis.StroyMarketUnits;
 
 type OrderRequest = {
   order?: {
     customer?: { name?: unknown; phone?: unknown };
     note?: unknown;
-    items?: Array<{ productId?: unknown; quantity?: unknown }>;
+    items?: Array<{ productId?: unknown; qty?: unknown; quantity?: unknown; unitKey?: unknown; unit?: unknown }>;
   };
 };
 
 type ProductRow = {
   id: string;
   name: string;
+  category: string;
   unit: string;
+  base_unit: string;
+  allowed_units: string[];
+  unit_conversions: Record<string, number>;
   stock: number;
   retail: number;
   wholesale: number;
@@ -22,6 +36,11 @@ type ProductRow = {
 type OrderItem = {
   productId: string;
   name: string;
+  unitKey: string;
+  unitLabel: string;
+  unitPrice: number;
+  qty: number;
+  lineTotal: number;
   unit: string;
   quantity: number;
   price: number;
@@ -41,11 +60,16 @@ type SavedOrder = {
 function isProductRow(value: unknown): value is ProductRow {
   if (!value || typeof value !== "object") return false;
   const product = value as Record<string, unknown>;
-  return typeof product.id === "string" && typeof product.name === "string" && typeof product.unit === "string"
+  return typeof product.id === "string" && typeof product.name === "string"
+    && typeof product.category === "string" && typeof product.unit === "string"
+    && typeof product.base_unit === "string" && product.unit === product.base_unit
+    && Array.isArray(product.allowed_units)
+    && product.unit_conversions !== null && typeof product.unit_conversions === "object"
     && Number.isFinite(Number(product.stock)) && Number(product.stock) >= 0
     && Number.isFinite(Number(product.retail)) && Number(product.retail) >= 0
     && Number.isFinite(Number(product.wholesale)) && Number(product.wholesale) >= 0
-    && Number.isInteger(Number(product.wholesale_threshold)) && Number(product.wholesale_threshold) >= 1;
+    && Number.isInteger(Number(product.wholesale_threshold)) && Number(product.wholesale_threshold) >= 1
+    && isValidProductUnitConfig(product);
 }
 
 function cleanText(value: unknown): string {
@@ -57,9 +81,10 @@ async function notifyTelegram(order: SavedOrder, items: OrderItem[]) {
   const chatId = Deno.env.get("TELEGRAM_CHAT_ID");
   if (!token || !chatId) return "Telegram server sozlamalari kiritilmagan.";
 
-  const lines = items.map((item) =>
-    `${item.name}: ${item.quantity} ${item.unit} × ${Number(item.price).toLocaleString("uz-UZ")} so‘m`
-  );
+  const lines = items.map((item) => {
+    const unitSuffix = getUnitDefinition(item.unitKey).suffix;
+    return `${item.name}: ${formatUnitDisplay(item.qty, item.unitKey)} × ${Number(item.unitPrice).toLocaleString("uz-UZ")} so‘m / ${unitSuffix} = ${Number(item.lineTotal).toLocaleString("uz-UZ")} so‘m`;
+  });
   const text = [
     "🧱 Yangi StroyMarket buyurtmasi",
     `Mijoz: ${order.customer.name}`,
@@ -89,6 +114,7 @@ async function notifyTelegram(order: SavedOrder, items: OrderItem[]) {
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return optionsResponse();
+  if (!hasValidPublishableKey(request)) return jsonResponse({ error: "API key yaroqsiz." }, 401);
   if (request.method !== "POST") return jsonResponse({ error: "POST is required." }, 405);
 
   let requestBody: unknown;
@@ -117,7 +143,7 @@ Deno.serve(async (request: Request) => {
   let productRows: unknown;
   try {
     productRows = await databaseRequest("products", {
-      select: "id,name,unit,stock,retail,wholesale,wholesale_threshold",
+      select: "id,name,category,unit,base_unit,allowed_units,unit_conversions,stock,retail,wholesale,wholesale_threshold",
       limit: "1000",
     });
   } catch (error) {
@@ -141,22 +167,36 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ error: "Buyurtma tarkibidagi element noto‘g‘ri." }, 400);
     }
     const productId = typeof requested.productId === "string" ? requested.productId : "";
-    const quantity = Number(requested.quantity);
+    const quantity = Number(requested.qty ?? requested.quantity);
     const product = products.get(productId);
-    if (!product || !Number.isSafeInteger(quantity) || quantity < 1 || seenIds.has(productId)) {
+    if (!product || !Number.isFinite(quantity) || quantity <= 0
+      || !Number.isSafeInteger(Math.round(quantity * 1000)) || seenIds.has(productId)) {
       return jsonResponse({ error: "Buyurtmadagi mahsulot yoki miqdor noto‘g‘ri." }, 400);
     }
-    if (quantity > Number(product.stock)) {
-      return jsonResponse({ error: `${product.name}: omborda faqat ${product.stock} ${product.unit} bor.` }, 409);
+    const requestedUnit = typeof requested.unitKey === "string"
+      ? requested.unitKey
+      : typeof requested.unit === "string" ? requested.unit : product.base_unit;
+    if (!product.allowed_units.includes(requestedUnit)) {
+      return jsonResponse({ error: "Mahsulot uchun o‘lchov birligi noto‘g‘ri." }, 400);
+    }
+    const availableQuantity = getMaxQuantity(product, requestedUnit);
+    if (quantity > availableQuantity) {
+      return jsonResponse({ error: `${product.name}: omborda faqat ${availableQuantity} ${requestedUnit} bor.` }, 409);
     }
     seenIds.add(productId);
-    const priceMode = quantity >= Number(product.wholesale_threshold) ? "wholesale" : "retail";
-    const price = Number(product[priceMode]);
-    total += price * quantity;
-    items.push({ productId, name: product.name, unit: product.unit, quantity, price, priceMode });
+    const line = calculateLineTotal(product, quantity, requestedUnit);
+    total = Math.round((total + line.lineTotal) * 100) / 100;
+    items.push({
+      productId,
+      name: product.name,
+      ...line,
+      unit: line.unitKey,
+      quantity: line.qty,
+      price: line.unitPrice,
+    });
   }
 
-  if (!Number.isSafeInteger(total) || total < 0) return jsonResponse({ error: "Buyurtma summasi noto‘g‘ri." }, 400);
+  if (!Number.isSafeInteger(Math.round(total * 100)) || total < 0) return jsonResponse({ error: "Buyurtma summasi noto‘g‘ri." }, 400);
 
   const order: SavedOrder = {
     id: crypto.randomUUID(),

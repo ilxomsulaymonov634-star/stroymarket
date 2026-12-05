@@ -9,22 +9,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
-  <script src="config.js?v=1"></script>
-  <script src="script.js?v=4" defer></script>
+  <link rel="stylesheet" href="style.css?v=17">
+  <script src="config.js?v=2"></script>
+  <script src="supabase/functions/_shared/measurement-units.js?v=1"></script>
+  <script src="script.js?v=11" defer></script>
 </head>
 <body>
   <div class="announcement"><div class="container announcement-inner"><span><i></i> Asaka bo‘ylab yetkazib berish</span><span>Dush — Shan · 08:00–19:00</span></div></div>
-  <div class="file-warning" id="file-warning" hidden>Sayt to‘g‘ri ishlashi uchun uni <b>file:///</b> orqali emas, lokal serverda oching. Papkadagi <b>start-server.bat</b> faylini ishga tushiring.</div>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#" aria-label="Asaka Qurilish Do‘koni"><span class="brand-symbol">S<span>.</span></span><span><b>STROYMARKET</b><small>ASAKA QURILISH DO‘KONI</small></span></a>
       <button class="mobile-menu" type="button" aria-expanded="false" aria-label="Menyuni ochish"><span></span><span></span></button>
       <nav class="navigation" aria-label="Asosiy navigatsiya"><a href="#katalog">Katalog</a><a href="#xizmatlar">Xizmatlar</a><a href="#aloqa">Aloqa</a></nav>
       <div class="header-actions">
-        <button class="icon-button cart-open" type="button" aria-label="Savatni ochish">♧ <span class="cart-count">0</span></button>
+        <button class="icon-button cart-open" type="button" aria-label="Savatni ochish"><svg class="cart-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L22 8H6"></path><circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle></svg><span class="cart-count">0</span></button>
         <button class="header-contact header-call" type="button" data-call aria-label="Qo‘ng‘iroq qilish">☎ <span>Qo‘ng‘iroq</span></button>
         <button class="header-contact header-telegram" type="button" data-telegram aria-label="Telegram orqali yozish">✈ <span>Telegram</span></button>
+        <button class="header-contact header-share" type="button" data-share aria-label="Sayt havolasini ulashish"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg><span>Ulashish</span></button>
       </div>
     </div>
   </header>
@@ -118,7 +119,8 @@
         <div class="admin-product-heading"><h3>Katalog</h3><button class="button button-orange" type="button" id="add-product">+ Mahsulot qo‘shish</button></div>
         <form class="product-editor" id="product-editor" hidden>
           <h3 id="product-editor-title">Yangi mahsulot</h3><input type="hidden" name="id">
-          <div class="editor-grid"><label>Mahsulot nomi<input name="name" required maxlength="90"></label><label>Kategoriya<select name="category" required></select></label><label>Birlik (dona, kg...)<input name="unit" required maxlength="16"></label><label>Ombor qoldig‘i<input name="stock" type="number" min="0" step="1" required></label><label>Chakana narx (so‘m)<input name="retail" type="number" min="0" step="1" required></label><label>Optom narx (so‘m)<input name="wholesale" type="number" min="0" step="1" required></label><label>Optom narxi boshlanadigan miqdor<input name="wholesaleThreshold" type="number" min="1" step="1" required></label></div>
+          <div class="editor-grid"><label>Mahsulot nomi<input name="name" required maxlength="90"></label><label>Kategoriya<select name="category" required></select></label><label>Tayanch birlik<select name="unit" required></select></label><label>Ombor qoldig‘i (tayanch birlikda)<input name="stock" type="number" min="0" step="1" required></label><label>Chakana narx (tayanch birlikda)<input name="retail" type="number" min="0" step="0.01" required></label><label>Optom narx (tayanch birlikda)<input name="wholesale" type="number" min="0" step="0.01" required></label><label>Optom chegarasi (tayanch birlikda)<input name="wholesaleThreshold" type="number" min="1" step="1" required></label></div>
+          <fieldset class="unit-editor"><legend>Savdoda ruxsat etilgan birliklar</legend><p>Har bir koeffitsiyent tanlangan birlikni tayanch birlikka aylantiradi. Masalan, 1 kg = 0.02 qop.</p><div class="unit-conversion-options" id="unit-conversion-options"></div></fieldset>
           <label>Qisqa tavsif<input name="description" maxlength="140"></label>
           <div class="editor-image"><label>Rasm URL<input name="image" type="url" placeholder="https://..."></label><label>Yoki rasm yuklash<input name="imageFile" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
           <div class="editor-actions"><button class="button button-orange" type="submit">Saqlash</button><button class="button button-light" type="button" id="cancel-edit">Bekor qilish</button></div>

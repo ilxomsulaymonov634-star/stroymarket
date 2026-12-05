@@ -1,5 +1,9 @@
-import { jsonResponse, optionsResponse } from "../_shared/http.ts";
+/// <reference path="../_shared/measurement-units.d.ts" />
+import { hasValidPublishableKey, jsonResponse, optionsResponse } from "../_shared/http.ts";
 import { databaseRequest } from "../_shared/database.ts";
+import "../_shared/measurement-units.js";
+
+const { isValidProductUnitConfig } = globalThis.StroyMarketUnits;
 
 type AdminRequest = {
   action?: string;
@@ -14,6 +18,10 @@ function isValidProduct(product: Record<string, unknown>): boolean {
     && typeof product.name === "string" && product.name.trim().length > 0 && product.name.length <= 90
     && typeof product.category === "string" && product.category.length > 0
     && typeof product.unit === "string" && product.unit.length > 0 && product.unit.length <= 16
+    && typeof product.base_unit === "string" && product.unit === product.base_unit
+    && Array.isArray(product.allowed_units)
+    && product.unit_conversions !== null && typeof product.unit_conversions === "object"
+    && isValidProductUnitConfig(product)
     && Number.isInteger(Number(product.stock)) && Number(product.stock) >= 0
     && Number.isFinite(Number(product.retail)) && Number(product.retail) >= 0
     && Number.isFinite(Number(product.wholesale)) && Number(product.wholesale) >= 0
@@ -32,6 +40,7 @@ function matchesSecret(candidate: string, expected: string): boolean {
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return optionsResponse();
+  if (!hasValidPublishableKey(request)) return jsonResponse({ error: "API key yaroqsiz." }, 401);
   if (request.method !== "POST") return jsonResponse({ error: "POST is required." }, 405);
 
   let requestBody: unknown;

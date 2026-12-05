@@ -1,3 +1,17 @@
+const {
+  UNITS,
+  calculateLineTotal,
+  convertQuantity,
+  formatUnitDisplay,
+  isValidProductUnitConfig,
+  getMaxQuantity: getUnitMaxQuantity,
+  getPriceMode,
+  getProductUnitConfig,
+  getUnitDefinition,
+  getUnitPrice: calculateUnitPrice,
+  getWholesaleThreshold,
+} = window.StroyMarketUnits;
+
 const CATEGORIES = [
   { id: "g‘isht", label: "G‘isht" },
   { id: "shifer", label: "Shifer" },
@@ -22,12 +36,24 @@ const INITIAL_PRODUCTS = [
   { id: "mix-plaster", name: "Suvoq aralashmasi", category: "quruq-aralashma", unit: "qop", stock: 210, retail: 42000, wholesale: 38500, wholesaleThreshold: 20, description: "Devor tekislash uchun · 25 kg", image: "https://images.unsplash.com/photo-1661168929536-7ed0835df3bf?auto=format&fit=crop&w=900&q=82" },
 ];
 
+const DEFAULT_UNIT_RULES = {
+  "cement-m400": { allowedUnits: ["qop", "kg"], unitConversions: { qop: 1, kg: 0.02 } },
+  "cement-m500": { allowedUnits: ["qop", "kg"], unitConversions: { qop: 1, kg: 0.02 } },
+  "paint-interior": { allowedUnits: ["chelak", "litr"], unitConversions: { chelak: 1, litr: 0.1 } },
+};
+INITIAL_PRODUCTS.forEach((product) => {
+  const rules = DEFAULT_UNIT_RULES[product.id] || { allowedUnits: [product.unit], unitConversions: { [product.unit]: 1 } };
+  product.baseUnit = product.unit;
+  product.allowedUnits = rules.allowedUnits;
+  product.unitConversions = rules.unitConversions;
+});
+
 // Local demo only; cloud mode authenticates through the server-side ADMIN_PASSWORD secret.
 const ADMIN_PASSWORD = "asaka2026";
 const STORE_PHONE = "";
-const STORE_TELEGRAM = "";
+const STORE_TELEGRAM = String((window.STROYMARKET_CONFIG || {}).telegramUrl || "").trim();
 const DATABASE_KEY = "stroymarket.database.v1";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const CART_KEY = "stroymarket.cart.v1";
 const OBSOLETE_SEED_IMAGE_IDS = ["photo-1599708153386-62bf385f25b4", "photo-1590071089561-208b5a31d7b1", "photo-1635424710928-8df9f9e4dc3c", "photo-1600607687939-ce8a6c25118c", "photo-1570129477492-45c003edd2be", "photo-1613977257363-707ba9348227", "photo-1600585154340-be6161a56a0c", "photo-1504917595217-d4dc5ebe6122", "photo-1523413651479-597eb2da0ad6", "photo-1581092918056-0c4c3acd3789", "photo-1541976590-713941681591", "photo-1531834685032-c34bf0d84c77", "photo-1541888946425-d81bb19240f5", "photo-1562259949-e8e7689d7828", "photo-1504307651254-35680f356dfd"];
 const REFRESHED_SEED_IMAGE_IDS = new Set(["timber-rafter", "timber-beam", "cement-m400", "cement-m500", "rebar-12", "rebar-10"]);
@@ -42,13 +68,22 @@ function createLocalRepository() {
         return initial;
       }
       const parsed = JSON.parse(saved);
-      if (!parsed || ![1, DATABASE_VERSION].includes(parsed.version) || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
+      if (!parsed || ![1, 2, DATABASE_VERSION].includes(parsed.version) || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
         throw new Error("Saqlangan katalog formati noto‘g‘ri.");
       }
-      const needsImageRefresh = parsed.version < DATABASE_VERSION;
-      let migrated = needsImageRefresh;
+      const needsImageRefresh = parsed.version < 2;
+      let migrated = needsImageRefresh || parsed.version < DATABASE_VERSION;
       parsed.products = parsed.products.map((product) => {
         const seed = INITIAL_PRODUCTS.find((item) => item.id === product.id || item.name === product.name);
+        const baseUnit = product.baseUnit || product.unit;
+        if (!product.baseUnit || !product.allowedUnits || !product.unitConversions) {
+          const rules = seed || { allowedUnits: [baseUnit], unitConversions: { [baseUnit]: 1 } };
+          product.baseUnit = baseUnit;
+          product.unit = baseUnit;
+          product.allowedUnits = product.allowedUnits || rules.allowedUnits;
+          product.unitConversions = product.unitConversions || rules.unitConversions;
+          migrated = true;
+        }
         if (!seed) return product;
         if (product.wholesaleThreshold == null) {
           product.wholesaleThreshold = seed.wholesaleThreshold;
@@ -131,20 +166,30 @@ function createLocalRepository() {
 
 const cloudConfig = window.STROYMARKET_CONFIG || {};
 const supabaseUrl = String(cloudConfig.supabaseUrl || "").trim().replace(/\/+$/, "");
-const supabaseAnonKey = String(cloudConfig.supabaseAnonKey || "").trim();
-const supabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
-const cloudConfigIncomplete = Boolean(supabaseUrl) !== Boolean(supabaseAnonKey);
+const supabaseApiKey = String(cloudConfig.supabaseApiKey || cloudConfig.supabaseAnonKey || "").trim();
+const supabaseConfigured = Boolean(supabaseUrl && supabaseApiKey);
+const cloudConfigIncomplete = Boolean(supabaseUrl) !== Boolean(supabaseApiKey);
+if (supabaseConfigured) document.querySelector(".demo-hint")?.setAttribute("hidden", "");
 const adminFunctionUrl = String(cloudConfig.adminFunctionUrl || `${supabaseUrl}/functions/v1/admin-api`).trim();
 const submitOrderFunctionUrl = String(cloudConfig.submitOrderFunctionUrl || `${supabaseUrl}/functions/v1/submit-order`).trim();
 let cloudProductsCache = null;
 let adminSessionPassword = "";
 
 function getCloudProduct(product) {
+  const seed = INITIAL_PRODUCTS.find((item) => item.id === product.id || item.name === product.name);
+  const baseUnit = product.base_unit || product.unit;
   return {
     id: product.id,
     name: product.name,
     category: product.category,
-    unit: product.unit,
+    unit: baseUnit,
+    baseUnit,
+    allowedUnits: Array.isArray(product.allowed_units) && product.allowed_units.length
+      ? product.allowed_units
+      : seed?.allowedUnits || [baseUnit],
+    unitConversions: product.unit_conversions && typeof product.unit_conversions === "object" && Object.keys(product.unit_conversions).length
+      ? product.unit_conversions
+      : seed?.unitConversions || { [baseUnit]: 1 },
     stock: Number(product.stock),
     retail: Number(product.retail),
     wholesale: Number(product.wholesale),
@@ -171,7 +216,10 @@ function getCloudProductRow(product) {
     id: product.id,
     name: product.name,
     category: product.category,
-    unit: product.unit,
+    unit: product.baseUnit,
+    base_unit: product.baseUnit,
+    allowed_units: product.allowedUnits,
+    unit_conversions: product.unitConversions,
     stock: product.stock,
     retail: product.retail,
     wholesale: product.wholesale,
@@ -185,8 +233,8 @@ async function supabaseRequest(path, options = {}) {
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     ...options,
     headers: {
-      apikey: supabaseAnonKey,
-      Authorization: `Bearer ${supabaseAnonKey}`,
+      apikey: supabaseApiKey,
+      ...(supabaseApiKey.startsWith("eyJ") ? { Authorization: `Bearer ${supabaseApiKey}` } : {}),
       ...(options.body ? { "Content-Type": "application/json" } : {}),
       ...options.headers,
     },
@@ -209,8 +257,8 @@ async function callEdgeFunction(url, payload) {
   const response = await fetch(url, {
     method: "POST",
     headers: {
-      apikey: supabaseAnonKey,
-      Authorization: `Bearer ${supabaseAnonKey}`,
+      apikey: supabaseApiKey,
+      ...(supabaseApiKey.startsWith("eyJ") ? { Authorization: `Bearer ${supabaseApiKey}` } : {}),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
@@ -274,6 +322,7 @@ let toastTimer;
 const cart = loadCart();
 let activeCategory = "all";
 const selectedQuantities = {};
+const selectedUnits = {};
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -285,13 +334,60 @@ function formatPrice(value) {
   return `${new Intl.NumberFormat("uz-UZ").format(Number(value) || 0)} so‘m`;
 }
 
-function getPriceType(product, quantity) {
-  return Number(quantity) >= Number(product.wholesaleThreshold || Infinity) ? "wholesale" : "retail";
+function formatQuantity(value) {
+  return new Intl.NumberFormat("uz-UZ", { maximumFractionDigits: 3 }).format(Number(value) || 0);
 }
 
-function getUnitPrice(product, quantity) {
-  const type = getPriceType(product, quantity);
-  return { type, amount: Number(product[type]) };
+function getSelectedUnit(product) {
+  const config = getProductUnitConfig(product);
+  const selected = selectedUnits[product.id];
+  return config.allowedUnits.includes(selected) ? selected : config.baseUnit;
+}
+
+function getPriceType(product, quantity, unit = product.unit) {
+  return getPriceMode(product, quantity, unit);
+}
+
+function getUnitPrice(product, quantity, unit = product.unit, priceType = getPriceType(product, quantity, unit)) {
+  return calculateUnitPrice(product, quantity, unit, priceType);
+}
+
+function getMaxQuantity(product, unit = product.unit) {
+  const maximum = getUnitMaxQuantity(product, unit);
+  return Number.isFinite(maximum) && maximum > 0 ? Math.floor(maximum * 1000) / 1000 : 0;
+}
+
+function normalizeQuantity(value, product, unit = product.unit) {
+  const parsed = Number(value);
+  const maximum = getMaxQuantity(product, unit);
+  if (maximum <= 0) return 0;
+  const requested = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 1000) / 1000 : 1;
+  return Math.min(maximum, Math.max(Math.min(1, maximum), requested));
+}
+
+function getCartSelection(value, product) {
+  const saved = value && typeof value === "object" ? value : { qty: value, unitKey: product.baseUnit };
+  const config = getProductUnitConfig(product);
+  const savedUnit = saved.unitKey || saved.unit;
+  const unitKey = config.allowedUnits.includes(savedUnit) ? savedUnit : config.baseUnit;
+  const quantity = normalizeQuantity(saved.qty ?? saved.quantity, product, unitKey);
+  const line = calculateLineTotal(product, quantity, unitKey);
+  return {
+    ...line,
+    quantity,
+    unit: unitKey,
+    price: line.unitPrice,
+  };
+}
+
+function createCartItem(product, quantity, unitKey) {
+  const line = calculateLineTotal(product, quantity, unitKey);
+  return {
+    ...line,
+    unit: line.unitKey,
+    quantity: line.qty,
+    price: line.unitPrice,
+  };
 }
 
 function categoryName(id) {
@@ -330,10 +426,19 @@ function renderProducts() {
 
   productGrid.innerHTML = items.map((product) => {
     const outOfStock = Number(product.stock) <= 0;
-    const quantity = Math.min(Number(product.stock) || 1, Math.max(1, Number(selectedQuantities[product.id]) || 1));
+    const unitConfig = getProductUnitConfig(product);
+    const unit = getSelectedUnit(product);
+    const unitDefinition = getUnitDefinition(unit);
+    const quantity = normalizeQuantity(selectedQuantities[product.id], product, unit);
     selectedQuantities[product.id] = quantity;
-    const priceType = getPriceType(product, quantity);
-    const threshold = Number(product.wholesaleThreshold || 20);
+    const priceType = getPriceType(product, quantity, unit);
+    const threshold = getWholesaleThreshold(product, unit);
+    const availableQuantity = getUnitMaxQuantity(product, unit);
+    const retailPrice = getUnitPrice(product, quantity, unit, "retail");
+    const wholesalePrice = getUnitPrice(product, quantity, unit, "wholesale");
+    const unitPicker = unitConfig.allowedUnits.length > 1
+      ? `<div class="unit-picker-row"><label for="unit-${escapeHTML(product.id)}">O‘lchov birligi</label><select id="unit-${escapeHTML(product.id)}" data-product-unit="${escapeHTML(product.id)}" aria-label="${escapeHTML(product.name)} o‘lchov birligi">${unitConfig.allowedUnits.map((unitKey) => `<option value="${escapeHTML(unitKey)}" ${unit === unitKey ? "selected" : ""}>${escapeHTML(getUnitDefinition(unitKey).label)}</option>`).join("")}</select></div>`
+      : "";
     const fallbackClass = product.category === "g‘isht" ? "fallback-brick"
       : product.category === "shifer" ? "fallback-roof"
         : product.category === "yog‘och" ? "fallback-wood"
@@ -346,11 +451,12 @@ function renderProducts() {
       <article class="product-card">
         <div class="product-photo">${picture}<span class="category-chip">${escapeHTML(categoryName(product.category))}</span></div>
         <div class="product-details">
-          <div class="product-heading"><h3>${escapeHTML(product.name)}</h3><span class="availability ${outOfStock ? "out" : ""}"><i></i>${outOfStock ? "Tugagan" : `${new Intl.NumberFormat("uz-UZ").format(product.stock)} ${escapeHTML(product.unit)}`}</span></div>
+          <div class="product-heading"><h3>${escapeHTML(product.name)}</h3><span class="availability ${outOfStock ? "out" : ""}"><i></i>${outOfStock ? "Tugagan" : escapeHTML(formatUnitDisplay(formatQuantity(availableQuantity), unit))}</span></div>
           <p class="product-description">${escapeHTML(product.description || "")}</p>
-          <div class="product-prices"><span class="price-option retail ${priceType === "retail" ? "active" : ""}">Chakana<strong>${formatPrice(product.retail)}<small> / ${escapeHTML(product.unit)}</small></strong></span><span class="price-option wholesale ${priceType === "wholesale" ? "active" : ""}">Optom · ${new Intl.NumberFormat("uz-UZ").format(threshold)}+<strong>${formatPrice(product.wholesale)}<small> / ${escapeHTML(product.unit)}</small></strong></span></div>
+          ${unitPicker}
+          <div class="product-prices"><span class="price-option retail ${priceType === "retail" ? "active" : ""}">Chakana<strong>${formatPrice(retailPrice.amount)}<small> / ${escapeHTML(unitDefinition.suffix)}</small></strong></span><span class="price-option wholesale ${priceType === "wholesale" ? "active" : ""}"><span class="threshold-label">Optom · ${formatQuantity(threshold)}+</span><strong>${formatPrice(wholesalePrice.amount)}<small> / ${escapeHTML(unitDefinition.suffix)}</small></strong></span></div>
           <span class="bulk-badge" ${priceType !== "wholesale" ? "hidden" : ""}>✓ Optom narx qo‘llandi</span>
-          <div class="purchase-row"><div class="card-quantity"><button type="button" data-card-delta="-1" data-quantity-for="${escapeHTML(product.id)}" aria-label="Miqdorni kamaytirish">−</button><input type="number" min="1" max="${Math.max(1, product.stock)}" step="1" value="${quantity}" data-product-quantity="${escapeHTML(product.id)}" aria-label="${escapeHTML(product.name)} miqdori"><button type="button" data-card-delta="1" data-quantity-for="${escapeHTML(product.id)}" aria-label="Miqdorni oshirish">+</button></div><button type="button" class="add-to-cart" data-add="${escapeHTML(product.id)}" ${outOfStock ? "disabled" : ""}>${outOfStock ? "Sotuvda yo‘q" : "Qo‘shish"}</button></div>
+          <div class="purchase-row"><div class="card-quantity"><button type="button" data-card-delta="-1" data-quantity-for="${escapeHTML(product.id)}" aria-label="Miqdorni kamaytirish">−</button><input type="number" min="1" max="${getMaxQuantity(product, unit)}" step="0.001" inputmode="decimal" value="${quantity}" data-product-quantity="${escapeHTML(product.id)}" aria-label="${escapeHTML(product.name)} miqdori (${escapeHTML(unitDefinition.label)})" ${unitDefinition.allowManualQty ? "" : "readonly"}><button type="button" data-card-delta="1" data-quantity-for="${escapeHTML(product.id)}" aria-label="Miqdorni oshirish">+</button></div><button type="button" class="add-to-cart" data-add="${escapeHTML(product.id)}" ${outOfStock ? "disabled" : ""}>${outOfStock ? "Sotuvda yo‘q" : "Qo‘shish"}</button></div>
         </div>
       </article>`;
   }).join("");
@@ -378,9 +484,22 @@ function saveCart() {
 
 function cartEntries() {
   const products = getProducts();
-  return Object.entries(cart)
-    .map(([id, quantity]) => ({ product: products.find((item) => item.id === id), quantity: Number(quantity) }))
-    .filter((entry) => entry.product && Number.isInteger(entry.quantity) && entry.quantity > 0);
+  let changed = false;
+  const entries = Object.entries(cart)
+    .map(([id, value]) => {
+      const product = products.find((item) => item.id === id);
+      if (!product) return null;
+      const selection = getCartSelection(value, product);
+      const normalized = createCartItem(product, selection.qty, selection.unitKey);
+      if (JSON.stringify(value) !== JSON.stringify(normalized)) {
+        cart[id] = normalized;
+        changed = true;
+      }
+      return { product, ...normalized };
+    })
+    .filter(Boolean);
+  if (changed) saveCart();
+  return entries;
 }
 
 function updateCartBadge() {
@@ -399,14 +518,14 @@ function renderCart() {
     updateCartBadge();
     return;
   }
-  document.querySelector("#cart-lines").innerHTML = entries.map(({ product, quantity }) => `
+  document.querySelector("#cart-lines").innerHTML = entries.map(({ product, qty, unitKey, unitLabel, unitPrice, priceMode, lineTotal }) => `
     <article class="cart-line">
       <div class="cart-line-image">${product.image ? `<img src="${escapeHTML(product.image)}" alt="" loading="lazy">` : "SM"}</div>
-      <div class="cart-line-main"><b>${escapeHTML(product.name)}</b><small>${getPriceType(product, quantity) === "wholesale" ? "Optom narx" : "Chakana narx"} · ${formatPrice(getUnitPrice(product, quantity).amount)} / ${escapeHTML(product.unit)}</small><button type="button" class="remove-line" data-remove="${escapeHTML(product.id)}">O‘chirish</button></div>
-      <div class="quantity-control"><button type="button" data-quantity="${escapeHTML(product.id)}" data-delta="-1" aria-label="Miqdorni kamaytirish">−</button><input type="number" min="1" max="${Math.max(1, product.stock)}" value="${quantity}" data-quantity-input="${escapeHTML(product.id)}" aria-label="${escapeHTML(product.name)} miqdori"><button type="button" data-quantity="${escapeHTML(product.id)}" data-delta="1" aria-label="Miqdorni oshirish">+</button></div>
-      <strong class="cart-line-total">${formatPrice(quantity * getUnitPrice(product, quantity).amount)}</strong>
+      <div class="cart-line-main"><b>${escapeHTML(product.name)}</b><small>${escapeHTML(formatUnitDisplay(qty, unitKey))} · ${priceMode === "wholesale" ? "Optom narx" : "Chakana narx"} · ${formatPrice(unitPrice)} / ${escapeHTML(getUnitDefinition(unitKey).suffix)}</small><button type="button" class="remove-line" data-remove="${escapeHTML(product.id)}">O‘chirish</button></div>
+      <div class="quantity-control"><button type="button" data-quantity="${escapeHTML(product.id)}" data-delta="-1" aria-label="Miqdorni kamaytirish">−</button><input type="number" min="1" max="${getMaxQuantity(product, unitKey)}" step="0.001" inputmode="decimal" value="${qty}" data-quantity-input="${escapeHTML(product.id)}" aria-label="${escapeHTML(product.name)} miqdori (${escapeHTML(unitLabel)})" ${getUnitDefinition(unitKey).allowManualQty ? "" : "readonly"}><button type="button" data-quantity="${escapeHTML(product.id)}" data-delta="1" aria-label="Miqdorni oshirish">+</button></div>
+      <strong class="cart-line-total">${formatPrice(lineTotal)}</strong>
     </article>`).join("");
-  const total = entries.reduce((sum, { product, quantity }) => sum + getUnitPrice(product, quantity).amount * quantity, 0);
+  const total = entries.reduce((sum, entry) => sum + entry.lineTotal, 0);
   document.querySelector("#cart-total").textContent = formatPrice(total);
   updateCartBadge();
 }
@@ -414,39 +533,98 @@ function renderCart() {
 function addToCart(id, quantity) {
   const product = getProducts().find((item) => item.id === id);
   if (!product || Number(product.stock) <= 0) return;
-  const next = (Number(cart[id]) || 0) + Number(quantity);
-  if (next > Number(product.stock)) {
+  const unitKey = getSelectedUnit(product);
+  const addedQuantity = normalizeQuantity(quantity, product, unitKey);
+  const existing = cart[id] === undefined ? null : getCartSelection(cart[id], product);
+  let nextUnit = unitKey;
+  let nextQuantity = addedQuantity;
+
+  if (existing) {
+    const config = getProductUnitConfig(product);
+    nextUnit = [existing.unitKey, unitKey]
+      .sort((left, right) => config.unitConversions[left] - config.unitConversions[right])[0];
+    nextQuantity = convertQuantity(existing.qty, existing.unitKey, nextUnit, product)
+      + convertQuantity(addedQuantity, unitKey, nextUnit, product);
+  }
+
+  if (nextQuantity > getUnitMaxQuantity(product, nextUnit)) {
     showToast("Ombordagi mavjud miqdordan ortiq tanlab bo‘lmaydi.");
     return;
   }
-  cart[id] = next;
+  cart[id] = createCartItem(product, nextQuantity, nextUnit);
   saveCart();
   updateCartBadge();
-  showToast(`${product.name} savatga qo‘shildi`);
+  showToast(existing && existing.unitKey !== unitKey
+    ? `${product.name} savatga qo‘shildi; aralash miqdor ${getUnitDefinition(nextUnit).label}da jamlandi.`
+    : `${product.name} savatga qo‘shildi`);
 }
 
 function setQuantity(id, value) {
   const product = getProducts().find((item) => item.id === id);
   if (!product) return;
-  const quantity = Math.min(Number(product.stock), Math.max(0, Math.floor(Number(value) || 0)));
-  if (quantity === 0) delete cart[id];
-  else cart[id] = quantity;
+  if (Number(product.stock) <= 0) {
+    delete cart[id];
+    saveCart();
+    renderCart();
+    return;
+  }
+  const selection = getCartSelection(cart[id], product);
+  cart[id] = createCartItem(product, normalizeQuantity(value, product, selection.unitKey), selection.unitKey);
   saveCart();
   renderCart();
 }
 
-function updateProductCardQuantity(input, value) {
+function updateCartQuantityInput(input, commit = false) {
+  const product = getProducts().find((item) => item.id === input.dataset.quantityInput);
+  if (!product) return;
+  if (Number(product.stock) <= 0) {
+    delete cart[product.id];
+    saveCart();
+    renderCart();
+    return;
+  }
+
+  const selection = getCartSelection(cart[product.id], product);
+  const quantity = normalizeQuantity(input.value, product, selection.unitKey);
+  if (commit) input.value = quantity;
+  cart[product.id] = createCartItem(product, quantity, selection.unitKey);
+  saveCart();
+  updateCartBadge();
+
+  const line = input.closest(".cart-line");
+  const updated = cart[product.id];
+  line.querySelector(".cart-line-main small").textContent = `${formatUnitDisplay(quantity, selection.unitKey)} · ${updated.priceMode === "wholesale" ? "Optom narx" : "Chakana narx"} · ${formatPrice(updated.unitPrice)} / ${getUnitDefinition(selection.unitKey).suffix}`;
+  line.querySelector(".cart-line-total").textContent = formatPrice(updated.lineTotal);
+  const total = cartEntries().reduce((sum, entry) => sum + entry.lineTotal, 0);
+  document.querySelector("#cart-total").textContent = formatPrice(total);
+}
+
+function updateProductCardQuantity(input, value = input.value, commit = false) {
   const product = getProducts().find((item) => item.id === input.dataset.productQuantity);
   if (!product) return;
-  const quantity = Math.min(Number(product.stock) || 1, Math.max(1, Math.floor(Number(value) || 1)));
-  input.value = quantity;
+  const unit = getSelectedUnit(product);
+  const quantity = normalizeQuantity(value, product, unit);
+  if (commit) input.value = quantity;
   selectedQuantities[product.id] = quantity;
   const card = input.closest(".product-card");
-  const priceType = getPriceType(product, quantity);
+  const priceType = getPriceType(product, quantity, unit);
+  const unitThreshold = getWholesaleThreshold(product, unit);
+  const availableQuantity = getUnitMaxQuantity(product, unit);
+  const unitDefinition = getUnitDefinition(unit);
+  const retailPrice = getUnitPrice(product, quantity, unit, "retail");
+  const wholesalePrice = getUnitPrice(product, quantity, unit, "wholesale");
+
+  input.max = getMaxQuantity(product, unit);
+  input.setAttribute("aria-label", `${product.name} miqdori (${unit})`);
   card.querySelectorAll(".price-option").forEach((option) => {
     option.classList.toggle("active", option.classList.contains(priceType));
   });
+  card.querySelector(".price-option.retail strong").innerHTML = `${formatPrice(retailPrice.amount)}<small> / ${escapeHTML(unitDefinition.suffix)}</small>`;
+  card.querySelector(".price-option.wholesale strong").innerHTML = `${formatPrice(wholesalePrice.amount)}<small> / ${escapeHTML(unitDefinition.suffix)}</small>`;
+  card.querySelector(".threshold-label").textContent = `Optom · ${formatQuantity(unitThreshold)}+`;
   card.querySelector(".bulk-badge").hidden = priceType !== "wholesale";
+  card.querySelector(".availability").innerHTML = `<i></i>${Number(product.stock) <= 0 ? "Tugagan" : escapeHTML(formatUnitDisplay(formatQuantity(availableQuantity), unit))}`;
+  input.readOnly = !unitDefinition.allowManualQty;
 }
 
 function resizeImageForStorage(file) {
@@ -488,7 +666,7 @@ function renderAdminProducts() {
   document.querySelector("#admin-products-list").innerHTML = getProducts().map((product) => `
     <article class="admin-product-row">
       <div class="admin-product-thumb">${product.image ? `<img src="${escapeHTML(product.image)}" alt="">` : "SM"}</div>
-      <div class="admin-product-info"><b>${escapeHTML(product.name)}</b><small>${escapeHTML(categoryName(product.category))} · ${new Intl.NumberFormat("uz-UZ").format(product.stock)} ${escapeHTML(product.unit)} · ${formatPrice(product.retail)} · optom: ${new Intl.NumberFormat("uz-UZ").format(product.wholesaleThreshold || 20)}+</small></div>
+      <div class="admin-product-info"><b>${escapeHTML(product.name)}</b><small>${escapeHTML(categoryName(product.category))} · ${escapeHTML(formatUnitDisplay(formatQuantity(product.stock), product.baseUnit))} · ${formatPrice(product.retail)} · optom: ${formatQuantity(product.wholesaleThreshold || 20)} ${escapeHTML(getUnitDefinition(product.baseUnit).suffix)}+</small></div>
       <button type="button" class="small-action" data-edit="${escapeHTML(product.id)}">Tahrirlash</button>
       <button type="button" class="small-action danger" data-delete="${escapeHTML(product.id)}">O‘chirish</button>
     </article>`).join("") || '<p class="empty-admin">Katalogda hozircha mahsulot yo‘q.</p>';
@@ -501,20 +679,55 @@ function renderAdminOrders() {
     <article class="admin-order-card">
       <div class="admin-order-top"><div><b>Buyurtma #${escapeHTML(order.id.slice(-6).toUpperCase())}</b><small>${escapeHTML(new Date(order.createdAt).toLocaleString("uz-UZ"))}</small></div><select data-order-status="${escapeHTML(order.id)}" aria-label="Buyurtma holati"><option value="Yangi" ${order.status === "Yangi" ? "selected" : ""}>Yangi</option><option value="Bog‘lanildi" ${order.status === "Bog‘lanildi" ? "selected" : ""}>Bog‘lanildi</option><option value="Yakunlandi" ${order.status === "Yakunlandi" ? "selected" : ""}>Yakunlandi</option></select></div>
       <p><b>${escapeHTML(order.customer.name)}</b> · <a href="tel:${escapeHTML(order.customer.phone)}">${escapeHTML(order.customer.phone)}</a></p>
-      <ul>${order.items.map((item) => `<li>${escapeHTML(item.name)} — ${item.quantity} ${escapeHTML(item.unit)} × ${formatPrice(item.price)} (${item.priceMode === "wholesale" ? "optom" : "chakana"})</li>`).join("")}</ul>
+      <ul>${order.items.map((item) => {
+        const unitKey = item.unitKey || item.unit;
+        const quantity = item.qty ?? item.quantity;
+        const unitPrice = item.unitPrice ?? item.price;
+        const lineTotal = item.lineTotal ?? unitPrice * quantity;
+        return `<li>${escapeHTML(item.name)} — ${escapeHTML(formatUnitDisplay(quantity, unitKey))} × ${formatPrice(unitPrice)} / ${escapeHTML(getUnitDefinition(unitKey).suffix)} = ${formatPrice(lineTotal)} (${item.priceMode === "wholesale" ? "optom" : "chakana"})</li>`;
+      }).join("")}</ul>
       <div class="admin-order-total">Avtomatik narxlar · jami: <b>${formatPrice(order.total)}</b></div>
       ${order.note ? `<p class="order-note">Izoh: ${escapeHTML(order.note)}</p>` : ""}
     </article>`).join("") || '<p class="empty-admin">Hozircha buyurtmalar kelmagan.</p>';
 }
 
 function updateProductEditorCategories() {
-  document.querySelector("#product-editor").elements.category.innerHTML = CATEGORIES.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.label)}</option>`).join("");
+  const form = document.querySelector("#product-editor");
+  form.elements.category.innerHTML = CATEGORIES.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.label)}</option>`).join("");
+  form.elements.unit.innerHTML = Object.values(UNITS).map((unit) => `<option value="${escapeHTML(unit.key)}">${escapeHTML(unit.label)}</option>`).join("");
+  if (!form.elements.unit.value) form.elements.unit.value = "dona";
+}
+
+function readProductUnitRules(form, baseUnit = form.elements.unit.value) {
+  const allowedUnits = [baseUnit];
+  const unitConversions = { [baseUnit]: 1 };
+  form.querySelectorAll("[data-unit-allowed]").forEach((checkbox) => {
+    if (checkbox.value === baseUnit || !checkbox.checked) return;
+    const factorInput = form.querySelector(`[data-unit-factor="${checkbox.value}"]`);
+    allowedUnits.push(checkbox.value);
+    unitConversions[checkbox.value] = factorInput ? Number(factorInput.value) : NaN;
+  });
+  return { baseUnit, allowedUnits, unitConversions };
+}
+
+function renderProductUnitRules(form, allowedUnits = [form.elements.unit.value], unitConversions = {}) {
+  const baseUnit = form.elements.unit.value;
+  form.dataset.unitBase = baseUnit;
+  const options = document.querySelector("#unit-conversion-options");
+  options.innerHTML = Object.values(UNITS).map((unit) => {
+    const isBase = unit.key === baseUnit;
+    const selected = isBase || allowedUnits.includes(unit.key);
+    const factor = isBase ? 1 : unitConversions[unit.key] ?? "";
+    return `<label class="unit-rule" data-unit-rule="${escapeHTML(unit.key)}"><span><input type="checkbox" value="${escapeHTML(unit.key)}" data-unit-allowed="${escapeHTML(unit.key)}" ${selected ? "checked" : ""} ${isBase ? "disabled" : ""}><b>${escapeHTML(unit.label)}</b></span><span>${isBase ? `<small>Tayanch birlik · 1:1</small>` : `<span class="unit-factor-wrap" ${selected ? "" : "hidden"}>1 ${escapeHTML(unit.suffix)} = <input class="unit-factor" type="number" min="0.000001" step="any" value="${escapeHTML(factor)}" data-unit-factor="${escapeHTML(unit.key)}" aria-label="1 ${escapeHTML(unit.label)} nechta tayanch birlik"></span>`}</span></label>`;
+  }).join("");
 }
 
 function resetProductEditor() {
   const form = document.querySelector("#product-editor");
   form.reset();
   form.elements.id.value = "";
+  form.elements.unit.value = "dona";
+  renderProductUnitRules(form);
   document.querySelector("#product-editor-title").textContent = "Yangi mahsulot";
   document.querySelector("#editor-notice").textContent = "";
   form.hidden = true;
@@ -526,7 +739,9 @@ function editProduct(product) {
   form.elements.id.value = product?.id || "";
   form.elements.name.value = product?.name || "";
   form.elements.category.value = product?.category || CATEGORIES[0].id;
-  form.elements.unit.value = product?.unit || "dona";
+  form.elements.unit.value = product?.baseUnit || product?.unit || "dona";
+  const unitConfig = product ? getProductUnitConfig(product) : { allowedUnits: [form.elements.unit.value], unitConversions: { [form.elements.unit.value]: 1 } };
+  renderProductUnitRules(form, unitConfig.allowedUnits, unitConfig.unitConversions);
   form.elements.stock.value = product?.stock ?? 0;
   form.elements.retail.value = product?.retail ?? 0;
   form.elements.wholesale.value = product?.wholesale ?? 0;
@@ -570,22 +785,37 @@ productGrid.addEventListener("click", (event) => {
   if (quantityButton) {
     const card = quantityButton.closest(".product-card");
     const input = card.querySelector("[data-product-quantity]");
-    updateProductCardQuantity(input, Number(input.value) + Number(quantityButton.dataset.cardDelta));
+    const product = getProducts().find((item) => item.id === input.dataset.productQuantity);
+    if (product) {
+      const unit = getSelectedUnit(product);
+      updateProductCardQuantity(input, normalizeQuantity(input.value, product, unit) + Number(quantityButton.dataset.cardDelta), true);
+    }
     return;
   }
   const button = event.target.closest("[data-add]");
   if (button) {
     const input = button.closest(".product-card").querySelector("[data-product-quantity]");
-    addToCart(button.dataset.add, Number(input.value));
+    updateProductCardQuantity(input, input.value, true);
+    addToCart(button.dataset.add, input.value);
   }
 });
 productGrid.addEventListener("input", (event) => {
   const input = event.target.closest("[data-product-quantity]");
-  if (input) updateProductCardQuantity(input, input.value);
+  if (input) updateProductCardQuantity(input);
 });
 productGrid.addEventListener("change", (event) => {
+  const unitSelect = event.target.closest("[data-product-unit]");
+  if (unitSelect) {
+    const product = getProducts().find((item) => item.id === unitSelect.dataset.productUnit);
+    if (!product || !getProductUnitConfig(product).allowedUnits.includes(unitSelect.value)) return;
+    const input = unitSelect.closest(".product-card").querySelector("[data-product-quantity]");
+    const oldUnit = getSelectedUnit(product);
+    selectedUnits[product.id] = unitSelect.value;
+    updateProductCardQuantity(input, convertQuantity(input.value, oldUnit, unitSelect.value, product), true);
+    return;
+  }
   const input = event.target.closest("[data-product-quantity]");
-  if (input) updateProductCardQuantity(input, input.value);
+  if (input) updateProductCardQuantity(input, input.value, true);
 });
 document.querySelectorAll(".cart-open").forEach((button) => button.addEventListener("click", () => {
   renderCart();
@@ -597,8 +827,59 @@ document.querySelectorAll("[data-call]").forEach((button) => button.addEventList
   else showToast("Do‘konning telefon raqami script.js ichida sozlanmagan.");
 }));
 document.querySelectorAll("[data-telegram]").forEach((button) => button.addEventListener("click", () => {
-  if (STORE_TELEGRAM) window.open(`https://t.me/${STORE_TELEGRAM.replace(/^@/, "")}`, "_blank", "noopener,noreferrer");
-  else showToast("Telegram manzili script.js ichida sozlanmagan.");
+  const configuredUrl = STORE_TELEGRAM.startsWith("@")
+    ? `https://t.me/${STORE_TELEGRAM.slice(1)}`
+    : STORE_TELEGRAM;
+  let telegramUrl;
+  try {
+    telegramUrl = new URL(configuredUrl);
+  } catch {
+    showToast("Telegram manzili config.js faylidagi telegramUrl sozlamasida ko‘rsatilmagan yoki noto‘g‘ri.");
+    return;
+  }
+  if (telegramUrl.protocol !== "https:" || !["t.me", "telegram.me"].includes(telegramUrl.hostname) || telegramUrl.pathname === "/") {
+    showToast("Telegram manzili config.js faylidagi telegramUrl sozlamasida https://t.me/... shaklida bo‘lishi kerak.");
+    return;
+  }
+  window.open(telegramUrl.href, "_blank", "noopener,noreferrer");
+}));
+document.querySelectorAll("[data-share]").forEach((button) => button.addEventListener("click", async () => {
+  const shareUrl = new URL(window.location.href);
+  shareUrl.hash = "";
+  const shareData = {
+    title: document.title,
+    text: "Asaka Qurilish Do‘koni — StroyMarket",
+    url: shareUrl.href,
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(shareUrl.href);
+      showToast("Havola nusxalandi.");
+      return;
+    } catch (clipboardError) {
+      if (typeof navigator.share !== "function") {
+        const message = clipboardError instanceof Error ? clipboardError.message : String(clipboardError);
+        showToast(`Havolani nusxalab bo‘lmadi: ${message}`);
+        return;
+      }
+    }
+  }
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share(shareData);
+    } catch (shareError) {
+      if (shareError.name !== "AbortError") {
+        const message = shareError instanceof Error ? shareError.message : String(shareError);
+        showToast(`Havolani ulashib bo‘lmadi: ${message}`);
+      }
+    }
+    return;
+  }
+  const telegramShareUrl = new URL("https://t.me/share/url");
+  telegramShareUrl.searchParams.set("url", shareUrl.href);
+  telegramShareUrl.searchParams.set("text", shareData.text);
+  window.open(telegramShareUrl.href, "_blank", "noopener,noreferrer");
+  showToast("Telegram orqali ulashish oynasi ochildi.");
 }));
 document.querySelector("#admin-entry").addEventListener("click", () => {
   if (window.location.hash === "#admin") openAdmin();
@@ -618,11 +899,20 @@ document.querySelector("#cart-lines").addEventListener("click", (event) => {
     renderCart();
   }
   const quantityButton = event.target.closest("[data-quantity]");
-  if (quantityButton) setQuantity(quantityButton.dataset.quantity, (Number(cart[quantityButton.dataset.quantity]) || 0) + Number(quantityButton.dataset.delta));
+  if (quantityButton) {
+    const product = getProducts().find((item) => item.id === quantityButton.dataset.quantity);
+    if (!product) return;
+    const selection = getCartSelection(cart[product.id], product);
+    setQuantity(product.id, selection.quantity + Number(quantityButton.dataset.delta));
+  }
+});
+document.querySelector("#cart-lines").addEventListener("input", (event) => {
+  const input = event.target.closest("[data-quantity-input]");
+  if (input) updateCartQuantityInput(input);
 });
 document.querySelector("#cart-lines").addEventListener("change", (event) => {
   const input = event.target.closest("[data-quantity-input]");
-  if (input) setQuantity(input.dataset.quantityInput, input.value);
+  if (input) updateCartQuantityInput(input, true);
 });
 checkoutForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -630,26 +920,30 @@ checkoutForm.addEventListener("submit", async (event) => {
   const notice = document.querySelector("#checkout-notice");
   const submitButton = checkoutForm.querySelector('button[type="submit"]');
   if (!entries.length) return;
-  const unavailable = entries.find(({ product, quantity }) => quantity > Number(product.stock));
+  const unavailable = entries.find(({ product, qty, unitKey }) => qty > getUnitMaxQuantity(product, unitKey));
   if (unavailable) {
-    notice.textContent = `${unavailable.product.name}: omborda faqat ${unavailable.product.stock} ${unavailable.product.unit} bor.`;
+    const availableQuantity = getUnitMaxQuantity(unavailable.product, unavailable.unitKey);
+    notice.textContent = `${unavailable.product.name}: omborda faqat ${formatUnitDisplay(formatQuantity(availableQuantity), unavailable.unitKey)} bor.`;
     return;
   }
-  const items = entries.map(({ product, quantity }) => ({
-    productId: product.id,
-    name: product.name,
-    unit: product.unit,
-    quantity,
-    price: getUnitPrice(product, quantity).amount,
-    priceMode: getPriceType(product, quantity),
-  }));
+  const items = entries.map(({ product, qty, unitKey }) => {
+    const line = calculateLineTotal(product, qty, unitKey);
+    return {
+      productId: product.id,
+      name: product.name,
+      ...line,
+      quantity: qty,
+      unit: unitKey,
+      price: line.unitPrice,
+    };
+  });
   const order = {
     id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toISOString(),
     customer: { name: checkoutForm.elements.name.value.trim(), phone: checkoutForm.elements.phone.value.trim() },
     note: checkoutForm.elements.note.value.trim(),
     items,
-    total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    total: items.reduce((sum, item) => sum + item.lineTotal, 0),
     status: "Yangi",
   };
   submitButton.disabled = true;
@@ -689,7 +983,7 @@ checkoutForm.addEventListener("submit", async (event) => {
     } else if (localError) {
       notice.textContent = `Buyurtma bulutga yuborildi, ammo brauzer keshiga yozilmadi. ${localError}`;
     } else if (STORE_PHONE) {
-      const lines = items.map((item) => `${item.name}: ${item.quantity} ${item.unit} — ${formatPrice(item.price * item.quantity)}`);
+      const lines = items.map((item) => `${item.name}: ${formatUnitDisplay(item.qty, item.unitKey)} × ${formatPrice(item.unitPrice)} / ${getUnitDefinition(item.unitKey).suffix} = ${formatPrice(item.lineTotal)}`);
       const text = [`Buyurtma: ${order.customer.name}`, `Telefon: ${order.customer.phone}`, ...lines, `Jami: ${formatPrice(order.total)}`, order.note].filter(Boolean).join("\n");
       window.open(`https://wa.me/${STORE_PHONE.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
       notice.textContent = "Buyurtma saqlandi. WhatsApp oynasida yuborishni tasdiqlang.";
@@ -750,6 +1044,50 @@ document.querySelectorAll("[data-admin-tab]").forEach((button) => button.addEven
 }));
 document.querySelector("#add-product").addEventListener("click", () => editProduct());
 document.querySelector("#cancel-edit").addEventListener("click", resetProductEditor);
+document.querySelector("#product-editor").addEventListener("change", (event) => {
+  const form = event.currentTarget;
+  if (event.target === form.elements.unit) {
+    const oldBase = form.dataset.unitBase || form.elements.unit.value;
+    const current = readProductUnitRules(form, oldBase);
+    const newBase = form.elements.unit.value;
+    if (current.allowedUnits.includes(newBase) && Number.isFinite(current.unitConversions[newBase]) && current.unitConversions[newBase] > 0) {
+      const newBaseFactor = current.unitConversions[newBase];
+      const stock = Number(form.elements.stock.value) / newBaseFactor;
+      const retail = Number(form.elements.retail.value) * newBaseFactor;
+      const wholesale = Number(form.elements.wholesale.value) * newBaseFactor;
+      const threshold = Number(form.elements.wholesaleThreshold.value) / newBaseFactor;
+      if (![stock, threshold].every(Number.isInteger)) {
+        form.elements.unit.value = oldBase;
+        renderProductUnitRules(form, current.allowedUnits, current.unitConversions);
+        document.querySelector("#editor-notice").textContent = "Bu konversiyada qoldiq yoki optom chegarasi butun son bo‘lmaydi; tayanch birlik o‘zgartirilmadi.";
+        return;
+      }
+      form.elements.stock.value = stock;
+      form.elements.retail.value = retail;
+      form.elements.wholesale.value = wholesale;
+      form.elements.wholesaleThreshold.value = threshold;
+      current.allowedUnits.forEach((unitKey) => {
+        current.unitConversions[unitKey] /= newBaseFactor;
+      });
+      current.unitConversions[newBase] = 1;
+      renderProductUnitRules(form, current.allowedUnits, current.unitConversions);
+    } else {
+      if (form.elements.id.value) {
+        form.elements.unit.value = oldBase;
+        renderProductUnitRules(form, current.allowedUnits, current.unitConversions);
+        document.querySelector("#editor-notice").textContent = "Avval yangi tayanch birlikni ruxsat etilgan birlik sifatida qo‘shib, konversiya koeffitsiyentini kiriting.";
+      } else {
+        renderProductUnitRules(form, [newBase], { [newBase]: 1 });
+      }
+    }
+    return;
+  }
+  const checkbox = event.target.closest("[data-unit-allowed]");
+  if (checkbox) {
+    const factorWrap = checkbox.closest(".unit-rule").querySelector(".unit-factor-wrap");
+    if (factorWrap) factorWrap.hidden = !checkbox.checked;
+  }
+});
 document.querySelector("#admin-products-list").addEventListener("click", async (event) => {
   const edit = event.target.closest("[data-edit]");
   const remove = event.target.closest("[data-delete]");
@@ -801,6 +1139,8 @@ document.querySelector("#product-editor").addEventListener("submit", async (even
     name: String(values.get("name")).trim(),
     category: String(values.get("category")),
     unit: String(values.get("unit")).trim(),
+    baseUnit: String(values.get("unit")).trim(),
+    ...readProductUnitRules(form),
     stock: Number(values.get("stock")),
     retail: Number(values.get("retail")),
     wholesale: Number(values.get("wholesale")),
@@ -810,6 +1150,10 @@ document.querySelector("#product-editor").addEventListener("submit", async (even
   };
   if (![product.stock, product.retail, product.wholesale, product.wholesaleThreshold].every(Number.isFinite) || product.stock < 0 || product.retail < 0 || product.wholesale < 0 || product.wholesaleThreshold < 1) {
     notice.textContent = "Qoldiq va narxlar manfiy bo‘lmasin, optom chegarasi esa kamida 1 bo‘lsin.";
+    return;
+  }
+  if (!isValidProductUnitConfig(product)) {
+    notice.textContent = "Tayanch birlikni tanlang; har bir qo‘shimcha birlik uchun 0 dan katta konversiya koeffitsiyenti kiriting.";
     return;
   }
   try {
@@ -863,7 +1207,6 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.querySelector("#current-year").textContent = new Date().getFullYear();
-if (location.protocol === "file:") document.querySelector("#file-warning").hidden = false;
 try {
   renderCategories();
   renderProducts();
