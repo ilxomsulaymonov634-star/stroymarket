@@ -1,0 +1,5 @@
+[functions.admin-api]
+verify_jwt = true
+
+[functions.submit-order]
+verify_jwt = true
