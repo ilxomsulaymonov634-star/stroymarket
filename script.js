@@ -50,7 +50,7 @@ INITIAL_PRODUCTS.forEach((product) => {
 
 // Local demo only; cloud mode authenticates through the server-side ADMIN_PASSWORD secret.
 const ADMIN_PASSWORD = "asaka2026";
-const STORE_PHONE = "";
+const STORE_PHONE = "+998900170582";
 const STORE_TELEGRAM = String((window.STROYMARKET_CONFIG || {}).telegramUrl || "").trim();
 const DATABASE_KEY = "stroymarket.database.v1";
 const DATABASE_VERSION = 3;
