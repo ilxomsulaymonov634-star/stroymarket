@@ -1,4 +1,4 @@
-const CACHE_NAME = "stroymarket-static-v2";
+const CACHE_NAME = "stroymarket-static-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
