@@ -4,8 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f3ef">
+  <meta name="application-name" content="StroyMarket">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="StroyMarket">
   <meta name="description" content="Asaka Qurilish Do‘koni — qurilish materiallari katalogi va buyurtmalar.">
   <title>Asaka Qurilish Do‘koni — StroyMarket</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,6 +19,15 @@
   <script src="config.js?v=2"></script>
   <script src="supabase/functions/_shared/measurement-units.js?v=1"></script>
   <script src="script.js?v=11" defer></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+          console.error("StroyMarket service worker registration failed:", error);
+        });
+      });
+    }
+  </script>
 </head>
 <body>
   <div class="announcement"><div class="container announcement-inner"><span><i></i> Asaka bo‘ylab yetkazib berish</span><span>Dush — Shan · 08:00–19:00</span></div></div>
