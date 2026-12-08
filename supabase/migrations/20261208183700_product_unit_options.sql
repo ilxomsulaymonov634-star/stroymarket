@@ -1,5 +1,9 @@
 begin;
 
+alter table public.products
+  add column if not exists allowed_units jsonb,
+  add column if not exists unit_conversions jsonb;
+
 update public.products
 set allowed_units = '["dona","poddon"]'::jsonb,
     unit_conversions = '{"dona":1,"poddon":500}'::jsonb
