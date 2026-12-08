@@ -1,10 +1,12 @@
 (function (global) {
   const UNITS = Object.freeze({
     kg: Object.freeze({ key: "kg", label: "Kg", shortLabel: "kg", suffix: "kg", allowManualQty: true }),
+    m2: Object.freeze({ key: "m2", label: "m²", shortLabel: "m²", suffix: "m²", allowManualQty: true }),
     qop: Object.freeze({ key: "qop", label: "Qop", shortLabel: "qop", suffix: "qop", allowManualQty: true }),
     metr: Object.freeze({ key: "metr", label: "Metr", shortLabel: "metr", suffix: "metr", allowManualQty: true }),
     banka: Object.freeze({ key: "banka", label: "Banka", shortLabel: "banka", suffix: "banka", allowManualQty: true }),
     dona: Object.freeze({ key: "dona", label: "Dona", shortLabel: "dona", suffix: "dona", allowManualQty: true }),
+    poddon: Object.freeze({ key: "poddon", label: "Poddon", shortLabel: "poddon", suffix: "poddon", allowManualQty: true }),
     chelak: Object.freeze({ key: "chelak", label: "Chelak", shortLabel: "chelak", suffix: "chelak", allowManualQty: true }),
     litr: Object.freeze({ key: "litr", label: "Litr", shortLabel: "litr", suffix: "litr", allowManualQty: true }),
     komplekt: Object.freeze({ key: "komplekt", label: "Komplekt", shortLabel: "komplekt", suffix: "komplekt", allowManualQty: true }),

@@ -37,8 +37,16 @@ const INITIAL_PRODUCTS = [
 ];
 
 const DEFAULT_UNIT_RULES = {
+  "brick-solid": { allowedUnits: ["dona", "poddon"], unitConversions: { dona: 1, poddon: 500 } },
+  "brick-raw": { allowedUnits: ["dona", "poddon"], unitConversions: { dona: 1, poddon: 500 } },
+  "slate-wave": { allowedUnits: ["dona", "m2"], unitConversions: { dona: 1, m2: 0.5050505050505051 } },
+  "slate-flat": { allowedUnits: ["dona", "m2"], unitConversions: { dona: 1, m2: 0.5 } },
+  "timber-rafter": { allowedUnits: ["metr", "dona"], unitConversions: { metr: 1, dona: 4 } },
+  "timber-beam": { allowedUnits: ["metr", "dona"], unitConversions: { metr: 1, dona: 6 } },
   "cement-m400": { allowedUnits: ["qop", "kg"], unitConversions: { qop: 1, kg: 0.02 } },
   "cement-m500": { allowedUnits: ["qop", "kg"], unitConversions: { qop: 1, kg: 0.02 } },
+  "rebar-12": { allowedUnits: ["metr", "dona"], unitConversions: { metr: 1, dona: 12 } },
+  "rebar-10": { allowedUnits: ["metr", "dona"], unitConversions: { metr: 1, dona: 12 } },
   "paint-interior": { allowedUnits: ["chelak", "litr"], unitConversions: { chelak: 1, litr: 0.1 } },
   "mix-plaster": { allowedUnits: ["qop", "kg"], unitConversions: { qop: 1, kg: 0.04 } },
 };
@@ -54,7 +62,7 @@ const ADMIN_PASSWORD = "asaka2026";
 const STORE_PHONE = "+998900170582";
 const STORE_TELEGRAM = String((window.STROYMARKET_CONFIG || {}).telegramUrl || "").trim();
 const DATABASE_KEY = "stroymarket.database.v1";
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 const CART_KEY = "stroymarket.cart.v1";
 const OBSOLETE_SEED_IMAGE_IDS = ["photo-1599708153386-62bf385f25b4", "photo-1590071089561-208b5a31d7b1", "photo-1635424710928-8df9f9e4dc3c", "photo-1600607687939-ce8a6c25118c", "photo-1570129477492-45c003edd2be", "photo-1613977257363-707ba9348227", "photo-1600585154340-be6161a56a0c", "photo-1504917595217-d4dc5ebe6122", "photo-1523413651479-597eb2da0ad6", "photo-1581092918056-0c4c3acd3789", "photo-1541976590-713941681591", "photo-1531834685032-c34bf0d84c77", "photo-1541888946425-d81bb19240f5", "photo-1562259949-e8e7689d7828", "photo-1504307651254-35680f356dfd"];
 const REFRESHED_SEED_IMAGE_IDS = new Set(["timber-rafter", "timber-beam", "cement-m400", "cement-m500", "rebar-12", "rebar-10"]);
@@ -69,7 +77,7 @@ function createLocalRepository() {
         return initial;
       }
       const parsed = JSON.parse(saved);
-      if (!parsed || ![1, 2, 3, DATABASE_VERSION].includes(parsed.version) || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
+      if (!parsed || ![1, 2, 3, 4, DATABASE_VERSION].includes(parsed.version) || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
         throw new Error("Saqlangan katalog formati noto‘g‘ri.");
       }
       const needsImageRefresh = parsed.version < 2;

@@ -6,7 +6,7 @@ Yangi baza uchun `supabase/schema.sql` faylini Supabase Dashboard → SQL Editor
 
 `products` jadvali ommaviy o‘qishga ochiq; `orders` jadvalini faqat Edge Function boshqaradi. Boshlang‘ich katalogdagi narxlar va qoldiqlar namunaviy — haqiqiy savdodan oldin tekshirib yangilang.
 
-Mos StroyMarket `products` jadvali avval yaratilgan bo‘lsa, o‘lchov birligi migratsiyasi hali bajarilmagan holatda `supabase/migrations/20261205_measurement_units.sql`ni avval, keyin `supabase/migrations/20261208_plaster_kg.sql`ni SQL Editor’da ishga tushiring. Birinchi migratsiya eski `unit` qiymatidan `base_unit` ni to‘ldiradi, standart birlik qoidalarini qo‘shadi va sement/bo‘yoq qoidalarini belgilaydi; ikkinchisi 25 kg suvoq qopiga kilogramm tanlovini qo‘shadi. Birinchi migratsiyani avval bajargan bo‘lsangiz, faqat ikkinchisini ishga tushiring. Migratsiyalar mavjud mahsulot yoki buyurtmalarni o‘chirmaydi.
+Mos StroyMarket `products` jadvali avval yaratilgan bo‘lsa, o‘lchov birligi migratsiyasi hali bajarilmagan holatda `supabase/migrations/20261205_measurement_units.sql`, `supabase/migrations/20261208_plaster_kg.sql` va `supabase/migrations/20261208183700_product_unit_options.sql` fayllarini shu tartibda SQL Editor’da ishga tushiring. Avvalgi migratsiyalar bajarilgan bo‘lsa, faqat yangi mahsulot birliklari migratsiyasini ishga tushiring. Migratsiyalar mavjud mahsulot yoki buyurtmalarni o‘chirmaydi.
 
 ## 2. Brauzer uchun ommaviy sozlama
 
