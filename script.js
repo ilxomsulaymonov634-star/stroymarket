@@ -160,6 +160,11 @@ function createLocalRepository() {
         order.status = status;
         writeDatabase(database);
       },
+      remove(id) {
+        const database = readDatabase();
+        database.orders = database.orders.filter((item) => item.id !== id);
+        writeDatabase(database);
+      },
     },
   };
 }
@@ -677,7 +682,7 @@ function renderAdminOrders() {
   document.querySelector("#admin-order-count").textContent = orders.length;
   document.querySelector("#admin-orders-list").innerHTML = orders.map((order) => `
     <article class="admin-order-card">
-      <div class="admin-order-top"><div><b>Buyurtma #${escapeHTML(order.id.slice(-6).toUpperCase())}</b><small>${escapeHTML(new Date(order.createdAt).toLocaleString("uz-UZ"))}</small></div><select data-order-status="${escapeHTML(order.id)}" aria-label="Buyurtma holati"><option value="Yangi" ${order.status === "Yangi" ? "selected" : ""}>Yangi</option><option value="Bog‘lanildi" ${order.status === "Bog‘lanildi" ? "selected" : ""}>Bog‘lanildi</option><option value="Yakunlandi" ${order.status === "Yakunlandi" ? "selected" : ""}>Yakunlandi</option></select></div>
+      <div class="admin-order-top"><div><b>Buyurtma #${escapeHTML(order.id.slice(-6).toUpperCase())}</b><small>${escapeHTML(new Date(order.createdAt).toLocaleString("uz-UZ"))}</small></div><div class="admin-order-actions"><select data-order-status="${escapeHTML(order.id)}" aria-label="Buyurtma holati"><option value="Yangi" ${order.status === "Yangi" ? "selected" : ""}>Yangi</option><option value="Bog‘lanildi" ${order.status === "Bog‘lanildi" ? "selected" : ""}>Bog‘lanildi</option><option value="Yakunlandi" ${order.status === "Yakunlandi" ? "selected" : ""}>Yakunlandi</option></select><button type="button" class="small-action danger" data-order-delete="${escapeHTML(order.id)}">O‘chirish</button></div></div>
       <p><b>${escapeHTML(order.customer.name)}</b> · <a href="tel:${escapeHTML(order.customer.phone)}">${escapeHTML(order.customer.phone)}</a></p>
       <ul>${order.items.map((item) => {
         const unitKey = item.unitKey || item.unit;
@@ -1185,6 +1190,22 @@ document.querySelector("#admin-orders-list").addEventListener("change", async (e
     renderAdminOrders();
     showToast("Buyurtma holati yangilandi.");
   } catch (error) {
+    showToast(error.message);
+  }
+});
+document.querySelector("#admin-orders-list").addEventListener("click", async (event) => {
+  const remove = event.target.closest("[data-order-delete]");
+  if (!remove || !window.confirm("Ushbu buyurtmani o‘chirmoqchimisiz?")) return;
+  remove.disabled = true;
+  try {
+    if (supabaseConfigured) {
+      await callEdgeFunction(adminFunctionUrl, { action: "delete-order", id: remove.dataset.orderDelete, password: adminSessionPassword });
+    }
+    api.orders.remove(remove.dataset.orderDelete);
+    renderAdminOrders();
+    showToast("Buyurtma o‘chirildi.");
+  } catch (error) {
+    remove.disabled = false;
     showToast(error.message);
   }
 });

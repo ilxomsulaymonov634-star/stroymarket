@@ -100,6 +100,12 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: true });
     }
 
+    if (body.action === "delete-order") {
+      if (typeof body.id !== "string" || !body.id) return jsonResponse({ error: "Buyurtma ID kerak." }, 400);
+      await databaseRequest("orders", { id: `eq.${body.id}` }, "DELETE", undefined, "return=minimal");
+      return jsonResponse({ ok: true });
+    }
+
     return jsonResponse({ error: "Noma’lum admin amali." }, 400);
   } catch (error) {
     console.error("admin-api failed", error);

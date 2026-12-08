@@ -271,9 +271,11 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-order-card { padding: 13px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 8px; }
 .admin-order-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .admin-order-top > div { display: flex; flex-direction: column; gap: 4px; }
+.admin-order-actions { flex-direction: row !important; align-items: center; flex-wrap: wrap; }
 .admin-order-top b { font: 700 10px var(--display); }
 .admin-order-top small, .admin-order-card p, .admin-order-card li { color: #94a3b8; font-size: 8px; }
 .admin-order-top select { padding: 5px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 8px; }
+.admin-order-actions .small-action { padding: 5px 7px; border-color: #475569; background: #0f172a; color: #fca5a5; font-size: 8px; }
 .admin-order-card p { margin: 9px 0; }
 .admin-order-card ul { margin: 8px 0; padding-left: 17px; line-height: 1.8; }
 .admin-order-total { display: flex; justify-content: space-between; padding-top: 9px; border-top: 1px solid var(--line); }
