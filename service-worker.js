@@ -1,11 +1,11 @@
-const CACHE_NAME = "stroymarket-static-v3";
+const CACHE_NAME = "stroymarket-static-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css?v=17",
+  "./style.css?v=18",
   "./config.js?v=2",
   "./supabase/functions/_shared/measurement-units.js?v=1",
-  "./script.js?v=11",
+  "./script.js?v=13",
   "./manifest.webmanifest",
   "./assets/stroymarket-app.png",
   "./assets/hero-house-service.jpg",

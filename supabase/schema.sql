@@ -52,7 +52,7 @@ values
   ('rebar-12', 'Armatura 12 mm', 'armatura', 'metr', 'metr', '["metr"]', '{"metr":1}', 740, 14500, 13200, 100, 'Temir-beton konstruksiyalar uchun', 'https://images.unsplash.com/photo-1623428454598-1bfe414bac03?auto=format&fit=crop&w=900&q=82'),
   ('rebar-10', 'Armatura 10 mm', 'armatura', 'metr', 'metr', '["metr"]', '{"metr":1}', 580, 11200, 10200, 100, 'Poydevor va bog‘lovchi konstruksiyalar', 'https://images.unsplash.com/photo-1761479867761-7a8b11f54449?auto=format&fit=crop&w=900&q=82'),
   ('paint-interior', 'Ichki devor bo‘yog‘i', 'quruq-aralashma', 'chelak', 'chelak', '["chelak","litr"]', '{"chelak":1,"litr":0.1}', 86, 165000, 152000, 5, 'Suv asosida · 10 litr', 'https://images.unsplash.com/photo-1585676737728-432f58d5fdba?auto=format&fit=crop&w=900&q=82'),
-  ('mix-plaster', 'Suvoq aralashmasi', 'quruq-aralashma', 'qop', 'qop', '["qop"]', '{"qop":1}', 210, 42000, 38500, 20, 'Devor tekislash uchun · 25 kg', 'https://images.unsplash.com/photo-1661168929536-7ed0835df3bf?auto=format&fit=crop&w=900&q=82')
+  ('mix-plaster', 'Suvoq aralashmasi', 'quruq-aralashma', 'qop', 'qop', '["qop","kg"]', '{"qop":1,"kg":0.04}', 210, 42000, 38500, 20, 'Devor tekislash uchun · 25 kg', 'https://images.unsplash.com/photo-1661168929536-7ed0835df3bf?auto=format&fit=crop&w=900&q=82')
 on conflict (id) do update
 set image = excluded.image
 where public.products.id in (
